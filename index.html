@@ -1083,8 +1083,9 @@ label.toggle-line input{flex:0 0 auto;margin-top:.2em}
 <span class="status-pill neutral" id="weatherStatus">Manuell</span>
 </div>
 <button class="weather-fetch" id="fetchWeather" type="button">
-<span class="weather-fetch-icon">↻</span><span><strong>Aktuelles Wetter am Standort abrufen</strong><small>DWD ICON Seamless via Open-Meteo · kein Schlüssel nötig</small></span><span class="data-badge">Online</span>
+<span class="weather-fetch-icon">↻</span><span><strong>Aktuelles Wetter abrufen</strong><small>DWD ICON Seamless via Open-Meteo · kein Schlüssel nötig</small></span><span class="data-badge">Online</span>
 </button>
+<div class="field" style="margin:10px 0 0"><label for="weatherSource">Wetter abrufen für</label><select id="weatherSource"><option value="gebiet" selected>Suchgebiet (Gebiets-Referenzpunkt bzw. Flächenmitte)</option><option value="el">Start-/EL-Standort</option><option value="gps">meinen aktuellen Standort (GPS)</option></select><small class="field-help">Fehlt der gewählte Punkt noch, nimmt die App den nächsten vorhandenen (Suchgebiet → EL → GPS) und nennt ihn in der Meldung. Für die Taktik ist das Suchgebiet maßgeblich.</small></div>
 <label class="toggle-line" style="margin-top:10px"><input id="weatherAutoRefresh" type="checkbox"/> Während die App geöffnet ist alle 10 Minuten aktualisieren</label>
 <p class="inline-message" id="weatherMessage" role="status"></p>
 <div class="callout hidden" id="weatherChangeNotice" style="margin-top:10px"></div>
@@ -1990,7 +1991,7 @@ label.toggle-line input{flex:0 0 auto;margin-top:.2em}
 <summary>Schritt 3 · Wetter &amp; Begebenheiten</summary>
 <div class="details-body">
 <ul>
-<li>„Aktuelles Wetter am Standort abrufen“ nutzt DWD ICON Seamless über Open-Meteo; dafür sind Standort und Internet nötig. Zusätzlich wird der 15-Minuten-Modellverlauf für die nächsten zwei Stunden auf Wind, Böen, Richtungswechsel und Niederschlag zusammengefasst. Die optionale 10-Minuten-Aktualisierung meldet deutliche Änderungen. Das sind 10-m-Modellwerte, keine Bodenmessung.</li>
+<li>„Aktuelles Wetter abrufen“ nutzt (wählbar für Suchgebiet, EL oder GPS-Standort) DWD ICON Seamless über Open-Meteo; dafür sind Standort und Internet nötig. Zusätzlich wird der 15-Minuten-Modellverlauf für die nächsten zwei Stunden auf Wind, Böen, Richtungswechsel und Niederschlag zusammengefasst. Die optionale 10-Minuten-Aktualisierung meldet deutliche Änderungen. Das sind 10-m-Modellwerte, keine Bodenmessung.</li>
 <li><b>Bodenströmung eingeben:</b> zuerst „Bodenwind beobachtet?“ wählen. Danach können Richtung, seitliche Bewegung, Strömungsbild und mehrere Prüfmittel kombiniert werden. Auch „keine seitliche Bewegung“, senkrecht fallendes Puder, zunächst stehender beziehungsweise aufsteigender Rauch, Schichtung, Böen, Kanalisierung und Verwirbelung sind erfassbar. Nur bei erkennbarer seitlicher Bewegung eine Himmelsrichtung angeben: Treiben Seifenblasen nach Osten, kommt die Strömung aus Westen.</li>
 <li>Eine bestätigte Bodenbeobachtung hat Vorrang vor dem Modellwind. Im Prüfungsmodus vor dem Start nur im erlaubten Start-/Randbereich prüfen; spätere Abweichungen erst während der regulären Suche berücksichtigen und eine Taktikänderung mitteilen. Ohne Beobachtung bleibt der Vorschlag vorläufig.</li>
 <li>Thermik wird nur vorsichtig berücksichtigt, wenn Hanglage und Fallrichtung sowie Zeitpunkt/Sonneneinwirkung vorliegen und der Ausgangswind kaum oder nur leicht ist. Bei deutlichem Widerspruch wird keine sichere Richtung vorgegeben.</li>
@@ -2591,7 +2592,7 @@ const FIELD_IDS=['handlerName','handlerUnit','presetDogName','dogIndication','ex
   'placeName','latitude','longitude','areaSize','terrain','slopeAspect','vegetation','pathDensity','mapOrientation','hasWater','hasRoad','hasBuildings','hasCliffs',
   'searchTime','weatherAutoRefresh','windDirection','windSpeed','temperature','humidity','precipitation','sun','fog','ground','windObserved',
   'groundWindDirection','groundWindSpeed','groundWindNote','groundFlowNoSide','groundFlowDelayed','groundFlowRising','groundFlowSteady','groundFlowVariable','groundFlowGusty','groundFlowLayered','groundFlowChannelled','groundFlowTurbulent',
-  'schemaStartSide','groundMethodPowder','groundMethodSmoke','groundMethodBubbles','groundMethodRibbon','groundMethodVegetation','schemaType','laneLayout','laneForm','trainingDogLevel','trainingSearchLevel','examDogExperience','examStressEffect','recheckAreas','routePassability','teamCondition','schemaAdjustment','manualLaneSpacing','manualSchemaBearing','schemaReason',
+  'schemaStartSide','weatherSource','groundMethodPowder','groundMethodSmoke','groundMethodBubbles','groundMethodRibbon','groundMethodVegetation','schemaType','laneLayout','laneForm','trainingDogLevel','trainingSearchLevel','examDogExperience','examStressEffect','recheckAreas','routePassability','teamCondition','schemaAdjustment','manualLaneSpacing','manualSchemaBearing','schemaReason',
   'dogCondition','dogPerformanceTrend','orientationSkill','lastSeen','subjectMobility','dogRange','priorityInfo','trafficRisk','waterRisk','dropRisk','stormRisk','wildlifeRisk','darkRisk',
   'radioInterval','trackRequired',
   'find1Latitude','find1Longitude','find1X','find1A','find1B','find1C','find1D','find1E','find1Notes','find1Rtw','find1Nef','find1Fire','find1Height','find1Police','find1Vet','find1Other',
@@ -5620,18 +5621,31 @@ function shortRangeWeatherText(data,current){
 }
 async function fetchWeatherAtLocation({automatic=false}={}){
   const btn=$('#fetchWeather'), status=$('#weatherMessage');
-  let lat=num('latitude'), lon=num('longitude');
+  /* Wählbarer Wetterort: Suchgebiet, EL oder GPS. Fehlt der gewählte Punkt, wird der nächste
+     vorhandene genommen. Der GPS-Standort wird NICHT mehr als Gebiets-Referenzpunkt eingetragen
+     (früher landete so z. B. der Wohnort als Referenzpunkt im Suchgebiet). */
+  const want=val('weatherSource')||'gebiet';
+  const gebietPt=()=>{ const a=num('latitude'), b=num('longitude'); if(a!==null&&b!==null) return {lat:a,lon:b};
+    const poly=usableSearchAreaPolygon(); if(poly.length>=3) return {lat:poly.reduce((s,p)=>s+p.lat,0)/poly.length, lon:poly.reduce((s,p)=>s+p.lon,0)/poly.length}; return null; };
+  const elPt=()=>runtime.startPoint?{lat:runtime.startPoint.lat,lon:runtime.startPoint.lon}:null;
+  const order= want==='el'?['el','gebiet','gps'] : want==='gps'?['gps'] : ['gebiet','el','gps'];
+  const placeName={gebiet:'Suchgebiet',el:'Start-/EL-Standort',gps:'aktueller Standort (GPS)'};
+  let lat=null, lon=null, usedPlace=null;
   if(!automatic) btn.classList.add('loading');
   try{
-    if(lat===null || lon===null){
-      status.textContent='Standort wird ermittelt …';
-      const coords = await new Promise((resolve,reject)=>{
-        if(!geoAvailable()){ reject('Standortermittlung wird von diesem Browser nicht unterstützt.'); return; }
-        navigator.geolocation.getCurrentPosition(p=>resolve({lat:p.coords.latitude,lon:p.coords.longitude}), ()=>reject('Standort konnte nicht ermittelt werden.'), {enableHighAccuracy:true,timeout:15000,maximumAge:30000});
-      });
-      lat=coords.lat; lon=coords.lon;
-      setVal('latitude', lat.toFixed(6)); setVal('longitude', lon.toFixed(6)); updateAreaStatus();
+    for(const k of order){
+      const pt = k==='gebiet'?gebietPt() : k==='el'?elPt() : null;
+      if(pt){ lat=pt.lat; lon=pt.lon; usedPlace=k; break; }
+      if(k==='gps'){
+        status.textContent='Standort wird ermittelt …';
+        const coords = await new Promise((resolve,reject)=>{
+          if(!geoAvailable()){ reject('Standortermittlung wird von diesem Browser nicht unterstützt.'); return; }
+          navigator.geolocation.getCurrentPosition(p=>resolve({lat:p.coords.latitude,lon:p.coords.longitude}), ()=>reject('Standort konnte nicht ermittelt werden.'), {enableHighAccuracy:true,timeout:15000,maximumAge:30000});
+        });
+        lat=coords.lat; lon=coords.lon; usedPlace='gps';
+      }
     }
+    runtime.weatherPlace=usedPlace;
     if(navigator.onLine===false){ status.textContent='Kein Internet erkannt – bitte weiter unten manuell eintragen.'; btn.classList.remove('loading'); return; }
     status.textContent=automatic?'Wetter wird automatisch aktualisiert …':'Wetterdaten werden online abgerufen (DWD ICON via Open-Meteo) …';
     const params=new URLSearchParams({latitude:String(lat),longitude:String(lon),models:'icon_seamless',current:'temperature_2m,relative_humidity_2m,dew_point_2m,precipitation,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m,is_day,cloud_cover,visibility,shortwave_radiation',minutely_15:'temperature_2m,relative_humidity_2m,precipitation,wind_speed_10m,wind_direction_10m,wind_gusts_10m',forecast_minutely_15:'12',timezone:'auto'});
@@ -5663,7 +5677,8 @@ async function fetchWeatherAtLocation({automatic=false}={}){
     runtime.weatherSnapshot=snapshot; runtime.weatherLastFetchAt=Date.now(); runtime.weatherChangeText=changes.join('; ');
     const shortRange=shortRangeWeatherText(data,c);
     $('#weatherStatus').textContent='DWD ICON aktuell'; $('#weatherStatus').className='status-pill good';
-    status.textContent=`Aktualisiert ${new Date().toLocaleTimeString('de-DE')} Uhr · DWD ICON Seamless via Open-Meteo. ${shortRange} Modellwerte in 10 m Höhe – Bodenströmung vor Ort prüfen.`;
+    const placeNote = usedPlace!==want ? ` (gewählt war ${placeName[want]}, der Punkt fehlt noch)` : '';
+    status.textContent=`Aktualisiert ${new Date().toLocaleTimeString('de-DE')} Uhr für: ${placeName[usedPlace]}${placeNote} · DWD ICON Seamless via Open-Meteo. ${shortRange} Modellwerte in 10 m Höhe – Bodenströmung vor Ort prüfen.`;
     const notice=$('#weatherChangeNotice');
     notice.classList.toggle('hidden',changes.length===0);
     notice.innerHTML=changes.length?`<b>Seit der letzten Abfrage verändert:</b> ${escapeHtml(changes.join(' · '))}. Bodenwind erneut beobachten und Laufschema prüfen.`:'';
@@ -6274,6 +6289,14 @@ function rsGetContourGrid(poly){
   return null;
 }
 
+/* Tatsächlich verbleibende Reserve statt der geplanten Pauschale anzeigen. */
+function examReserveText(p){
+  if(!p||!Number.isFinite(p.routeM)||!p.speedKmh) return '';
+  const left=p.minutes-p.routeM/(p.speedKmh*1000/60), fmt=v=>String(Math.round(v*2)/2).replace('.',',');
+  let t = left>=0 ? `Es bleiben ca. ${fmt(left)} Minuten Reserve für Ansetzen, Orientierung, Rand-/Eckkontrollen und sichere Ankunft (geplant ${fmt(p.reserveMinutes)} Min.).` : `Die Route überschreitet die Suchzeit um ca. ${fmt(-left)} Minuten.`;
+  if(p.nextCount && left>p.reserveMinutes*1.5) t+=` Mehr Reserve als nötig: ${p.nextCount.count} Bahnen bräuchten ca. ${fmt(p.nextCount.minutes)} Min. und passen nicht sicher. Wer schneller geht, kann unter „Form der Schläge“ selbst ${p.nextCount.count===2?'U':p.nextCount.count===3?'S':p.nextCount.count+' Schläge'} wählen.`;
+  return t;
+}
 function renderRunSchema(){
   const wrap=$('#runSchemaSvgWrap'); if(!wrap) return;
   const examMode=currentMode==='pruefung';
@@ -6574,13 +6597,26 @@ function renderRunSchema(){
         /* Ein vom Prüfungsstand und Teamfaktor abhängiger Reserveanteil bleibt für Ansetzen, Eck-/Randkontrolle, kurze
            Orientierungsstopps und eine sichere Ankunft. Bahnen werden nur so weit geöffnet,
            wie es zur Einhaltung dieses Bewegungsbudgets nötig ist. */
+        const startCount=stripCount;
         while(!fixedCount&&!spacingDecision.expert&&stripCount>1 && estimatedMeters>examMovementBudgetM){
           stripCount--;
           segs=makeSegments(stripCount);
           estimatedMeters=estimateSweepMeters(segs);
         }
+        /* Nicht zu viel Reserve verschenken: Lässt das Weglassen einer Bahn viel Zeit ungenutzt,
+           wird die nächsthöhere Bahnzahl genommen, sofern dabei noch eine Mindestreserve bleibt
+           (Hälfte der geplanten Reserve, mindestens 2 Minuten). Vorher kippte schon eine
+           Überschreitung um Bruchteile eines Meters eine ganze Bahn weg. */
+        var examMinReserveMin=Math.max(2,examReserveMinutes/2);
+        const looseBudgetM=examSpeedKmh*1000*((examMinutes-examMinReserveMin)/60);
+        var examNextCountInfo=null;
+        if(!fixedCount&&!spacingDecision.expert&&stripCount<startCount){
+          const moreSegs=makeSegments(stripCount+1), moreMeters=estimateSweepMeters(moreSegs);
+          if(moreMeters<=looseBudgetM){ stripCount++; segs=moreSegs; estimatedMeters=moreMeters; }
+          else examNextCountInfo={count:stripCount+1, minutes:moreMeters/(examSpeedKmh*1000/60)};
+        }
         const actualSpacing=laneLayout==='both'&&stripCount>=2?laneHeight/(stripCount-1):laneLayout==='one'&&stripCount>=2?laneHeight/(stripCount-.5):laneHeight/Math.max(1,stripCount);
-        runtime.lastRunPlan={mode:schemaType,areaM2:realAreaM2,minutes:examMinutes,reserveMinutes:examReserveMinutes,speedKmh:examSpeedKmh,budgetM:examMovementBudgetM,routeM:estimatedMeters,stripCount,spacingM:actualSpacing,baseSpacingM:laneSpacing,feasible:estimatedMeters<=examMovementBudgetM,coverageStretched:actualSpacing>laneSpacing*1.35,expertAdjusted:spacingDecision.expert,adjustmentLabel:spacingDecision.label,manualBearing:manualBearingValid&&!manualBearingUnsafe?manualBearing:null,manualBearingRejected:manualBearingUnsafe,flowSpacingFactor:flowProfile.spacingFactor};
+        runtime.lastRunPlan={mode:schemaType,areaM2:realAreaM2,minutes:examMinutes,reserveMinutes:examReserveMinutes,speedKmh:examSpeedKmh,budgetM:examMovementBudgetM,routeM:estimatedMeters,stripCount,spacingM:actualSpacing,baseSpacingM:laneSpacing,feasible:estimatedMeters<=Math.max(examMovementBudgetM,looseBudgetM),minReserveMinutes:examMinReserveMin,nextCount:examNextCountInfo,coverageStretched:actualSpacing>laneSpacing*1.35,expertAdjusted:spacingDecision.expert,adjustmentLabel:spacingDecision.label,manualBearing:manualBearingValid&&!manualBearingUnsafe?manualBearing:null,manualBearingRejected:manualBearingUnsafe,flowSpacingFactor:flowProfile.spacingFactor};
       }
       if(runtime.lastRunPlan&&examMode) runtime.lastRunPlan.layout=laneLayout;
       laneDisplayPlan={layout:laneLayout,layoutRaw:laneLayoutRaw,iroForcedBand:iroExam&&laneLayoutRaw!=='band',segs,count:segs.length||stripCount,spacingM:laneLayout==='both'&&stripCount>=2?laneHeight/(stripCount-1):laneLayout==='one'&&stripCount>=2?laneHeight/(stripCount-.5):laneHeight/Math.max(1,stripCount),targetSpacingM:laneSpacing,transverseM:laneHeight,work:dogWorkCoverageProfile(),timeStretched:examMode&&runtime.lastRunPlan&&runtime.lastRunPlan.coverageStretched};
@@ -6968,8 +7004,8 @@ function renderRunSchema(){
       const p=runtime.lastRunPlan, routeMin=p.routeM/(p.speedKmh*1000/60), areaLabel=p.areaM2?`${Math.round(p.areaM2).toLocaleString('de-DE')} m²`:'unbekannte Fläche';
       const status=!p.feasible?'Zeitbudget nicht sicher einhaltbar':p.coverageStretched?'Zeitlich passend, Abdeckung kritisch prüfen':'Zeitlich passend';
       examBox.style.borderLeft=`5px solid ${!p.feasible?'#b5493e':p.coverageStretched?'#e5a63b':'#2f7a5f'}`;
-      const planShape=p.mode==='s_curve'?`${p.stripCount} Abschnitte einer durchgehenden S-Linie mit ca. ${Math.round(p.spacingM)} m Abstand.`:p.mode==='strips'?`${p.stripCount} Bahnen mit ca. ${Math.round(p.spacingM)} m Abstand.`:p.mode==='perimeter_center'?'Q-Schema: Randrunde plus mittige Querung.':'Freie Leitachse durch das Gebiet.';
-      examBox.innerHTML=`<b>Prüfungsplan · ${escapeHtml(status)}</b><br>${escapeHtml(areaLabel)} · berechnete Führerstrecke ca. ${Math.round(p.routeM)} m · etwa ${routeMin.toFixed(0)} Min. bei vorsichtig angesetzten ${p.speedKmh.toFixed(1)} km/h. ${planShape} ${String(p.reserveMinutes).replace('.',',')} Minuten bleiben als Reserve für Ansetzen, Orientierung, Rand-/Eckkontrollen und sichere Ankunft. ${p.coverageStretched?'Die Bahnen wurden für das Zeitlimit weiter geöffnet: nur vertretbar, wenn Hund, Wind und Gelände die Zwischenräume tatsächlich abdecken; sonst Restfläche melden statt Sicherheit zu verlieren.':'Die Rand- und Eckpunkte bleiben ausdrücklich Teil der Suche.'}`;
+      const planShape=p.mode==='s_curve'?`${p.stripCount} ${p.stripCount===1?'Abschnitt':'Abschnitte'} einer durchgehenden S-Linie mit ca. ${Math.round(p.spacingM)} m Abstand.`:p.mode==='strips'?`${p.stripCount} Bahnen mit ca. ${Math.round(p.spacingM)} m Abstand.`:p.mode==='perimeter_center'?'Q-Schema: Randrunde plus mittige Querung.':'Freie Leitachse durch das Gebiet.';
+      examBox.innerHTML=`<b>Prüfungsplan · ${escapeHtml(status)}</b><br>${escapeHtml(areaLabel)} · berechnete Führerstrecke ca. ${Math.round(p.routeM)} m · etwa ${routeMin.toFixed(0)} Min. bei vorsichtig angesetzten ${p.speedKmh.toFixed(1).replace('.',',')} km/h. ${planShape} ${examReserveText(p)} ${p.coverageStretched?'Die Bahnen wurden für das Zeitlimit weiter geöffnet: nur vertretbar, wenn Hund, Wind und Gelände die Zwischenräume tatsächlich abdecken; sonst Restfläche melden statt Sicherheit zu verlieren.':'Die Rand- und Eckpunkte bleiben ausdrücklich Teil der Suche.'}`;
     }
   } else {
     examBox.classList.add('hidden'); examBox.innerHTML=''; examBox.removeAttribute('style');
@@ -7094,7 +7130,7 @@ function renderResult(){
     if(examPlan){
       const routeMin=examPlan.routeM/(examPlan.speedKmh*1000/60);
       const planShape=examPlan.mode==='s_curve'?`${examPlan.stripCount} Abschnitte einer S-Linie mit etwa ${Math.round(examPlan.spacingM)} m Abstand.`:examPlan.mode==='strips'?`${examPlan.stripCount} Bahnen mit etwa ${Math.round(examPlan.spacingM)} m Abstand.`:examPlan.mode==='perimeter_center'?'Q-Schema: Randrunde plus mittige Querung.':'Freie Leitachse durch das Gebiet.';
-      steps.push(`Prüfungszeit nach Vorgabe: Führerroute auf ca. ${Math.round(examPlan.routeM)} m beziehungsweise ${routeMin.toFixed(0)} Minuten begrenzt; ${String(examPlan.reserveMinutes).replace('.',',')} Minuten Reserve für Ansetzen, Orientierung, Rand-/Eckkontrollen und sichere Ankunft. ${planShape}`);
+      steps.push(`Prüfungszeit nach Vorgabe: Führerroute auf ca. ${Math.round(examPlan.routeM)} m beziehungsweise ${routeMin.toFixed(0)} Minuten begrenzt; ${examReserveText(examPlan)} ${planShape}`);
       steps.push('Der Hund muss die vier markierten Rand-/Eckbereiche bewusst ausarbeiten. Lücken nicht durch gefährliches Hastlaufen oder zusätzliche Höhenmeter kompensieren; wenn die Reichweite des Hundes die Abstände nicht sicher abdeckt, Restfläche der Prüfungsleitung melden.');
     } else {
       steps.push('Prüfungszeit nach Vorgabe: Ohne gezeichnete Gebietsfläche ist keine belastbare Zeit-/Streckenanpassung möglich. Gebiet vor dem Start in Schritt 2 übernehmen.');
@@ -7290,7 +7326,7 @@ function renderResult(){
   }
   if(currentMode==='pruefung'&&examPlan){
     const routeMin=examPlan.routeM/(examPlan.speedKmh*1000/60);
-    briefLines.push(`<p><strong>Prüfungsplan nach Vorgabe:</strong> Suchgebiet ca. ${Math.round(examPlan.areaM2).toLocaleString('de-DE')} m² · Führerroute ca. ${Math.round(examPlan.routeM)} m / ${routeMin.toFixed(0)} Min. · ${String(examPlan.reserveMinutes).replace('.',',')} Minuten Reserve · vier Rand-/Eckkontrollen. ${examPlan.coverageStretched?'Bahnabstände wegen Zeitlimit geöffnet – Abdeckung vor dem Start bestätigen.':'Zeit- und Abdeckungsansatz vor dem Start bestätigen.'}</p>`);
+    briefLines.push(`<p><strong>Prüfungsplan nach Vorgabe:</strong> Suchgebiet ca. ${Math.round(examPlan.areaM2).toLocaleString('de-DE')} m² · Führerroute ca. ${Math.round(examPlan.routeM)} m / ${routeMin.toFixed(0)} Min. · ca. ${String(Math.max(0,Math.round((examPlan.minutes-routeMin)*2)/2)).replace('.',',')} Minuten Reserve · vier Rand-/Eckkontrollen. ${examPlan.coverageStretched?'Bahnabstände wegen Zeitlimit geöffnet – Abdeckung vor dem Start bestätigen.':'Zeit- und Abdeckungsansatz vor dem Start bestätigen.'}</p>`);
   }
   try{ const sp=runtime.scentPicture, tl=runtime.scentTimeline||[]; if(sp) briefLines.push(`<p><strong>Geruchsbild:</strong> ${escapeHtml(sp.quali)}${sp.nach.length?' · Nacharbeit: '+escapeHtml(sp.nach.join('; ')):''}${tl.length?' · <strong>Neu prüfen:</strong> '+tl.map(e=>escapeHtml('ab '+e.zeit+' Uhr '+e.t.split(' – ')[0].split(':')[0])).join('; '):''}</p>`); }catch(e){}
   if(val('assignedArea').trim()) briefLines.push(`<p><strong>Auftrag/Grenzen:</strong> ${escapeHtml(val('assignedArea').trim())}</p>`);
@@ -8128,6 +8164,9 @@ function resetCurrentCase(){
   stopActiveProcessesForNewCase();
   clearTimeout(saveTimer); saveTimer=null;
   $('#plannerForm').reset();
+  /* Versteckte Felder (Gebiets-Referenzpunkt) setzt form.reset() NICHT zurück – sonst würde der
+     Referenzpunkt der alten Lage in die neue übernommen (falsches Routenziel, falsches Wetter). */
+  $('#plannerForm').querySelectorAll('input[type="hidden"]').forEach(i=>{ i.value=''; i.removeAttribute('value'); });
   Object.entries(keep).forEach(([id,value])=>setVal(id,value));
   loadExamDefaults();
   runtime=newRuntimeState();
