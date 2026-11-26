@@ -1216,7 +1216,8 @@ label.toggle-line input{flex:0 0 auto;margin-top:.2em}
 </div>
 <section class="run-schema" id="runSchema">
 <div class="run-schema-head"><div><p class="card-kicker">Laufschema (Skizze)</p><h3 id="runSchemaTitle">–</h3><p class="hint" id="runSchemaSubtitle" style="margin:.2rem 0 0"></p></div><button class="ghost" id="runSchemaExpandBtn" type="button">🔍 Vergrößern</button></div>
-<div class="field" style="margin:10px 0 12px"><label for="resultSchemaType">Laufschema direkt ändern</label><select id="resultSchemaType"><option value="auto">automatisch passend zum Modus</option><option value="strips">systematische Streifen / Schläge (U, S, mehr)</option><option value="s_curve">durchgehende S-Linie (weiche Wenden)</option><option value="perimeter_center">Q-Schema · einmal außen herum, dann mittig durch</option><option value="free_axis">freie Leitachse · Hund sucht selbständig</option></select><small class="field-help">Die Skizze wird sofort neu berechnet. Automatisch wählt die App das für Team, Gelände, Wetter, Bodenströmung, Sicherheit und Orientierung passendste Schema; im Prüfungsmodus wird es zusätzlich gegen die reine Suchzeit geprüft.</small></div>
+<div class="field" style="margin:10px 0 12px"><label for="resultSchemaType">Laufschema direkt ändern</label><select id="resultSchemaType"><option value="auto">automatisch passend zum Modus</option><option value="strips">systematische Streifen / Schläge (U, S, mehr)</option><option value="s_curve">durchgehende S-Linie (weiche Wenden)</option><option value="perimeter_center">Q-Schema · einmal außen herum, dann mittig durch</option><option value="free_axis">freie Leitachse · Hund sucht selbständig</option></select><small class="field-help">Die Skizze wird sofort neu berechnet. Automatisch wählt die App das für Team, Gelände, Wetter, Bodenströmung, Sicherheit und Orientierung passendste Schema; im Prüfungsmodus wird es zusätzlich gegen die reine Suchzeit geprüft.</small>
+<label style="display:flex;gap:8px;align-items:center;margin-top:8px;font-weight:600"><input id="showSchemaAlternative" type="checkbox"/> App-Empfehlung gelb einblenden (wenn sie von meiner Wahl abweicht)</label></div>
 <div class="field" style="margin:0 0 12px"><label for="laneForm">Form der Schläge</label><select id="laneForm"><option value="auto" selected>aus der Schlagbreite berechnen</option><option value="1">Mittelgang · eine Bahn</option><option value="2">U-Schema · zwei Schläge</option><option value="3">S-Schema · drei Schläge</option></select><small class="field-help">U = zwei Schläge, S = drei Schläge, Q = einmal außen herum und dann mittig durch (oben unter „Laufschema“ wählen). Bei U und S verteilt die App die Schläge gleichmäßig über die Gebietsbreite; die Schlagbreite ergibt sich dann aus dem Gebiet.</small></div>
 <div class="field" id="laneQuickRow" style="margin:0 0 12px"><label for="laneLayout">Lage der Bahnen (bei Streifen / S-Linie)</label><select id="laneLayout"><option value="band" selected>innen · jede Bahn mittig in ihrem Suchstreifen</option><option value="one">eine Grenze begehen (Lee-Seite) + innere Bahn(en)</option><option value="both">beide Grenzen begehen + Bahn(en) dazwischen</option></select><small class="field-help">Aus Gebietsbreite und Schlagbreite ergibt sich die Form von selbst: 1 Bahn = Mittelgang, 2 Schläge = U, 3 Schläge = S, mehr = Schläge. Laufrichtung und Beginn berechnet die App aus Wind bzw. Bodenströmung: Bahnen quer zum Wind, Beginn auf der windabgewandten Seite, Vorrücken gegen den Wind.</small></div>
 <div class="field" style="margin:0 0 12px"><label for="quickLaneWidth">Schlagbreite (Abstand der Bahnen)</label><input id="quickLaneWidth" type="number" min="5" max="150" step="1" placeholder="automatisch"><span class="unit">m</span><small class="field-help">Leer = automatisch aus Arbeitsweite des Hundes, Bewuchs, Gelände und Bodenströmung. Eine eigene Angabe wird übernommen und im Prüfungsmodus nicht heimlich vergrößert.</small></div>
@@ -2894,6 +2895,7 @@ $('#resultSchemaType').addEventListener('change', ()=>{
   renderResult(); scheduleDraftSave();
 });
 $('#laneLayout').addEventListener('change', ()=>{ renderResult(); scheduleDraftSave(); });
+$('#showSchemaAlternative').addEventListener('change', ()=>renderResult());
 $('#laneForm').addEventListener('change', ()=>{ if(val('laneForm')!=='auto'&&!['strips','s_curve'].includes(val('resultSchemaType'))){ setVal('resultSchemaType','strips'); setVal('schemaType','strips'); } renderResult(); scheduleDraftSave(); });
 $('#quickLaneWidth').addEventListener('change', ()=>{
   const v=num('quickLaneWidth');
@@ -6327,6 +6329,9 @@ function renderRunSchema(){
   const padX=w*0.16+24, padY=h*0.16+24;
   const viewW=w+padX*2, viewH=h+padY*2;
   const size=Math.max(viewW,viewH);
+  /* Linienstärken und Beschriftungen mit der Skizzengröße mitwachsen lassen – sonst werden
+     Wenden, Pfeile und „Einstieg“/„EL“ bei großen Gebieten auf dem Handy unsichtbar klein. */
+  const rsK=Math.max(1,Math.min(viewW,viewH)/360), rsLW=Math.max(1,rsK*0.7);
   const bcx=(minX+maxX)/2, bcy=(minY+maxY)/2;
   const toSvg=(p)=>({ x:(p.x-bcx)+viewW/2, y:(p.y-bcy)+viewH/2 });
   const svgPts=localPts.map(toSvg);
@@ -6496,6 +6501,7 @@ function renderRunSchema(){
   runtime.schemaStartInfo={ windBased:windBasedSweep, atLee:startAtLee };
   let spacingDecision=null;
   let laneDisplayPlan=null;
+  const turnParts=[]; // Wenden: werden nach dem Flächenumriss gezeichnet, damit sie nicht unter der Grenzlinie verschwinden
   let firstSweepPt=null; // exakter Anfang des berechneten Deckungspfads, für einen genauen Zielpunkt weiter unten
   if(schemaType==='strips'||schemaType==='s_curve'){
     if(isRealArea){
@@ -6523,10 +6529,19 @@ function renderRunSchema(){
       const makeSegments=count=>{
         const built=[];
         const bandWidth=laneHeight/Math.max(1,count);
-        const startY=startAtLee?rMinY+edgeBuf:rMaxY-edgeBuf, sgn=startAtLee?1:-1, onEdge=Math.min(1.5,laneHeight/4);
+        const startY=startAtLee?rMinY+edgeBuf:rMaxY-edgeBuf, sgn=startAtLee?1:-1;
+        /* „Grenze begehen“: Bei schräg verlaufenden Gebietsrändern berührt eine gerade Bahn direkt
+           auf der Grenze die Fläche oft nur in einer Ecke und verschwand dadurch in der Skizze.
+           Die Grenzbahn wird deshalb nur so weit eingerückt, bis sie mindestens 60 % der Gebiets-
+           länge abdeckt (höchstens 20 % der Gebietsbreite). */
+        const spanAt=Y=>{ const iv=scanlineIntervals(rotatedPoly,Y); return iv.length?Math.max(...iv.map(v=>v[1]))-Math.min(...iv.map(v=>v[0])):0; };
+        const fullSpan=Math.max(spanAt(startY+sgn*laneHeight*.5),spanAt(startY+sgn*laneHeight*.25),spanAt(startY+sgn*laneHeight*.75),1);
+        const fitInset=fromStart=>{ let d=Math.min(1.5,laneHeight/4); const maxD=laneHeight*.2, step=Math.max(.5,laneHeight*.01);
+          while(d<maxD && spanAt(fromStart?startY+sgn*d:startY+sgn*(laneHeight-d))<fullSpan*.6) d+=step; return d; };
+        const insetA=fitInset(true), insetB=fitInset(false);
         const offsetAt=i=>{
-          if(laneLayout==='both'&&count>=2){ const b=(laneHeight-2*onEdge)/(count-1); return onEdge+b*i; }
-          if(laneLayout==='one'){ if(count===1) return onEdge; const b=laneHeight/(count-.5); return i===0?onEdge:b*i; }
+          if(laneLayout==='both'&&count>=2){ const b=(laneHeight-insetA-insetB)/(count-1); return insetA+b*i; }
+          if(laneLayout==='one'){ if(count===1) return insetA; const b=laneHeight/(count-.5); return i===0?insetA:b*i; }
           return bandWidth*(i+.5);
         };
         for(let i=0;i<count;i++){
@@ -6583,7 +6598,7 @@ function renderRunSchema(){
         waySvgSegments.forEach(seg=>seg.forEach(w=>{best=Math.min(best,Math.hypot(w.x-p.x,w.y-p.y));}));
         return best;
       };
-      parts.push(`<g stroke="#762f8f" stroke-width="${steepSafety?'4.2':'3.2'}" stroke-linecap="round" stroke-linejoin="round">`);
+      parts.push(`<g stroke="#762f8f" stroke-width="${((steepSafety?4.2:3.2)*rsLW).toFixed(1)}" stroke-linecap="round" stroke-linejoin="round">`);
       segs.forEach((seg, idx)=>{
         seg.intervals.forEach(([ix1, ix2])=>{
           const a=rotatePt({x:ix1,y:seg.Y}, sweepRotationDeg, acx, acy), b=rotatePt({x:ix2,y:seg.Y}, sweepRotationDeg, acx, acy);
@@ -6597,10 +6612,15 @@ function renderRunSchema(){
           const startPt = next.dir>0 ? {x:next.x1,y:next.Y} : {x:next.x2,y:next.Y};
           const ea=rotatePt(endPt, sweepRotationDeg, acx, acy), sa=rotatePt(startPt, sweepRotationDeg, acx, acy);
           if(schemaType==='s_curve'){
-            const midY=(ea.y+sa.y)/2;
-            parts.push(`<path d="M ${ea.x.toFixed(1)} ${ea.y.toFixed(1)} C ${ea.x.toFixed(1)} ${midY.toFixed(1)}, ${sa.x.toFixed(1)} ${midY.toFixed(1)}, ${sa.x.toFixed(1)} ${sa.y.toFixed(1)}" fill="none" stroke="#762f8f" stroke-width="3.2"/>`);
+            /* Weiche Wende im gedrehten Bahnen-System berechnen (sonst entartet der Bogen bei
+               gedrehten Bahnen zu einer geraden Linie auf der Grenze). Leicht nach außen gewölbt. */
+            const bul=(seg.dir>0?1:-1)*Math.min(Math.abs(next.Y-seg.Y)*.35, size*.04);
+            const c1=rotatePt({x:endPt.x+bul,y:seg.Y}, sweepRotationDeg, acx, acy), c2=rotatePt({x:startPt.x+bul,y:next.Y}, sweepRotationDeg, acx, acy);
+            turnParts.push(`<path d="M ${ea.x.toFixed(1)} ${ea.y.toFixed(1)} C ${c1.x.toFixed(1)} ${c1.y.toFixed(1)}, ${c2.x.toFixed(1)} ${c2.y.toFixed(1)}, ${sa.x.toFixed(1)} ${sa.y.toFixed(1)}" stroke-width="${(3.2*rsLW).toFixed(1)}"/>`);
           } else {
-            parts.push(`<line x1="${ea.x.toFixed(1)}" y1="${ea.y.toFixed(1)}" x2="${sa.x.toFixed(1)}" y2="${sa.y.toFixed(1)}" stroke-dasharray="3,3" stroke-width="1.5" opacity="0.8"/>`);
+            /* Wende als Teil des Laufwegs sichtbar: bei U/S (bis 3 Schläge) durchgezogen, damit die Form erkennbar ist. */
+            if(segs.length<=3) turnParts.push(`<line x1="${ea.x.toFixed(1)}" y1="${ea.y.toFixed(1)}" x2="${sa.x.toFixed(1)}" y2="${sa.y.toFixed(1)}" stroke-width="${(2.6*rsLW).toFixed(1)}"/>`);
+            else turnParts.push(`<line x1="${ea.x.toFixed(1)}" y1="${ea.y.toFixed(1)}" x2="${sa.x.toFixed(1)}" y2="${sa.y.toFixed(1)}" stroke-dasharray="${(4*rsLW).toFixed(1)},${(3*rsLW).toFixed(1)}" stroke-width="${(1.8*rsLW).toFixed(1)}" opacity="0.85"/>`);
           }
         }
       });
@@ -6626,12 +6646,12 @@ function renderRunSchema(){
     const centerLength=Math.hypot(centerEnd.x-centerStart.x,centerEnd.y-centerStart.y);
     if(schemaType==='perimeter_center'){
       const perimeter=inset.reduce((sum,p,i)=>sum+Math.hypot(p.x-inset[(i+1)%inset.length].x,p.y-inset[(i+1)%inset.length].y),0);
-      parts.push(`<polygon points="${inset.map(p=>`${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ')}" fill="none" stroke="#762f8f" stroke-width="3.4" stroke-dasharray="8,3"/>`);
-      parts.push(`<line x1="${centerStart.x.toFixed(1)}" y1="${centerStart.y.toFixed(1)}" x2="${centerEnd.x.toFixed(1)}" y2="${centerEnd.y.toFixed(1)}" stroke="#762f8f" stroke-width="4" marker-end="url(#rsArrowRoute)"/>`);
+      parts.push(`<polygon points="${inset.map(p=>`${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ')}" fill="none" stroke="#762f8f" stroke-width="${(3.4*rsLW).toFixed(1)}" stroke-linejoin="round"/>`);
+      parts.push(`<line x1="${centerStart.x.toFixed(1)}" y1="${centerStart.y.toFixed(1)}" x2="${centerEnd.x.toFixed(1)}" y2="${centerEnd.y.toFixed(1)}" stroke="#762f8f" stroke-width="${(4*rsLW).toFixed(1)}" marker-end="url(#rsArrowRoute)"/>`);
       firstSweepPt=inset[0]||centerStart;
       if(examMode) runtime.lastRunPlan={mode:'perimeter_center',areaM2:realAreaM2,minutes:examMinutes,reserveMinutes:examReserveMinutes,speedKmh:examSpeedKmh,budgetM:examMovementBudgetM,routeM:perimeter+centerLength,feasible:perimeter+centerLength<=examMovementBudgetM,coverageStretched:false,coverageOpen:true,manualBearing:manualBearingValid&&!manualBearingUnsafe?manualBearing:null};
     } else {
-      parts.push(`<line x1="${centerStart.x.toFixed(1)}" y1="${centerStart.y.toFixed(1)}" x2="${centerEnd.x.toFixed(1)}" y2="${centerEnd.y.toFixed(1)}" stroke="#762f8f" stroke-width="5" marker-end="url(#rsArrowRoute)"/>`);
+      parts.push(`<line x1="${centerStart.x.toFixed(1)}" y1="${centerStart.y.toFixed(1)}" x2="${centerEnd.x.toFixed(1)}" y2="${centerEnd.y.toFixed(1)}" stroke="#762f8f" stroke-width="${(5*rsLW).toFixed(1)}" marker-end="url(#rsArrowRoute)"/>`);
       firstSweepPt=centerStart;
       if(examMode) runtime.lastRunPlan={mode:'free_axis',areaM2:realAreaM2,minutes:examMinutes,reserveMinutes:examReserveMinutes,speedKmh:examSpeedKmh,budgetM:examMovementBudgetM,routeM:centerLength,feasible:centerLength<=examMovementBudgetM,coverageStretched:false,coverageOpen:true,manualBearing:manualBearingValid&&!manualBearingUnsafe?manualBearing:null};
     }
@@ -6639,7 +6659,8 @@ function renderRunSchema(){
   /* Eine ausdrücklich gewählte Hundeführer-Variante bleibt violett. Wenn die unabhängige
      Regelbewertung zu einem anderen Ergebnis kommt, wird diese Alternative zusätzlich gelb
      gestrichelt dargestellt. Sie ersetzt keine Sicherheitsentscheidung vor Ort. */
-  if(alternativeType){
+  const drawAlt=!!alternativeType && !!($('#showSchemaAlternative')&&$('#showSchemaAlternative').checked);
+  if(drawAlt){
     const ALT='#f2c500', ALT_EDGE='#725d00';
     if(alternativeType==='strips'||alternativeType==='s_curve'){
       const altPoly=svgPts.map(p=>rotatePt(p,-sweepRotationDeg,acx,acy));
@@ -6653,9 +6674,9 @@ function renderRunSchema(){
         const x1=Math.min(...intervals.map(iv=>iv[0])), x2=Math.max(...intervals.map(iv=>iv[1]));
         altSegments.push({y,x1,x2,dir:altSegments.length%2===0?1:-1});
       }
-      parts.push(`<g fill="none" stroke="${ALT_EDGE}" stroke-width="5.4" stroke-dasharray="10,7" opacity=".36" stroke-linecap="round">`);
+      parts.push(`<g fill="none" stroke="${ALT_EDGE}" stroke-width="${(5.4*rsLW).toFixed(1)}" stroke-dasharray="${(10*rsLW).toFixed(1)},${(7*rsLW).toFixed(1)}" opacity=".36" stroke-linecap="round">`);
       altSegments.forEach(seg=>{ const a=rotatePt({x:seg.dir>0?seg.x1:seg.x2,y:seg.y},sweepRotationDeg,acx,acy), b=rotatePt({x:seg.dir>0?seg.x2:seg.x1,y:seg.y},sweepRotationDeg,acx,acy); parts.push(`<line x1="${a.x.toFixed(1)}" y1="${a.y.toFixed(1)}" x2="${b.x.toFixed(1)}" y2="${b.y.toFixed(1)}"/>`); });
-      parts.push(`</g><g fill="none" stroke="${ALT}" stroke-width="3" stroke-dasharray="10,7" stroke-linecap="round">`);
+      parts.push(`</g><g fill="none" stroke="${ALT}" stroke-width="${(3*rsLW).toFixed(1)}" stroke-dasharray="${(10*rsLW).toFixed(1)},${(7*rsLW).toFixed(1)}" stroke-linecap="round">`);
       altSegments.forEach((seg,i)=>{
         const a=rotatePt({x:seg.dir>0?seg.x1:seg.x2,y:seg.y},sweepRotationDeg,acx,acy), b=rotatePt({x:seg.dir>0?seg.x2:seg.x1,y:seg.y},sweepRotationDeg,acx,acy);
         parts.push(`<line x1="${a.x.toFixed(1)}" y1="${a.y.toFixed(1)}" x2="${b.x.toFixed(1)}" y2="${b.y.toFixed(1)}" marker-end="url(#rsArrowAlternative)"/>`);
@@ -6670,7 +6691,7 @@ function renderRunSchema(){
       const altRot=svgPts.map(p=>rotatePt(p,-sweepRotationDeg,acx,acy)), altIntervals=scanlineIntervals(altRot,acy);
       const altStart=altIntervals.length?rotatePt({x:Math.min(...altIntervals.map(iv=>iv[0])),y:acy},sweepRotationDeg,acx,acy):{x:areaCx-size*.3,y:areaCy};
       const altEnd=altIntervals.length?rotatePt({x:Math.max(...altIntervals.map(iv=>iv[1])),y:acy},sweepRotationDeg,acx,acy):{x:areaCx+size*.3,y:areaCy};
-      parts.push(`<g fill="none" stroke="#725d00" stroke-width="5.4" stroke-dasharray="10,7" opacity=".36" stroke-linecap="round">${alternativeType==='perimeter_center'?`<polygon points="${altInset.map(p=>`${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ')}"/>`:''}<line x1="${altStart.x.toFixed(1)}" y1="${altStart.y.toFixed(1)}" x2="${altEnd.x.toFixed(1)}" y2="${altEnd.y.toFixed(1)}"/></g><g fill="none" stroke="#f2c500" stroke-width="3" stroke-dasharray="10,7" stroke-linecap="round">`);
+      parts.push(`<g fill="none" stroke="#725d00" stroke-width="${(5.4*rsLW).toFixed(1)}" stroke-dasharray="${(10*rsLW).toFixed(1)},${(7*rsLW).toFixed(1)}" opacity=".36" stroke-linecap="round">${alternativeType==='perimeter_center'?`<polygon points="${altInset.map(p=>`${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ')}"/>`:''}<line x1="${altStart.x.toFixed(1)}" y1="${altStart.y.toFixed(1)}" x2="${altEnd.x.toFixed(1)}" y2="${altEnd.y.toFixed(1)}"/></g><g fill="none" stroke="#f2c500" stroke-width="3" stroke-dasharray="10,7" stroke-linecap="round">`);
       if(alternativeType==='perimeter_center') parts.push(`<polygon points="${altInset.map(p=>`${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ')}"/><line x1="${altStart.x.toFixed(1)}" y1="${altStart.y.toFixed(1)}" x2="${altEnd.x.toFixed(1)}" y2="${altEnd.y.toFixed(1)}" marker-end="url(#rsArrowAlternative)"/>`);
       else parts.push(`<line x1="${altStart.x.toFixed(1)}" y1="${altStart.y.toFixed(1)}" x2="${altEnd.x.toFixed(1)}" y2="${altEnd.y.toFixed(1)}" marker-end="url(#rsArrowAlternative)"/>`);
       parts.push(`</g>`);
@@ -6680,7 +6701,8 @@ function renderRunSchema(){
 
   /* Flächenumriss noch einmal sauber über den Laufmuster-Linien */
   parts.push(`<polygon points="${svgPointsStr}" fill="none" stroke="${areaColor}" stroke-width="2" stroke-dasharray="${isRealArea?'0':'7,5'}"/>`);
-  examCornerPts.forEach(p=>parts.push(`<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="5" fill="#e5a63b" stroke="#70492f" stroke-width="1.5"><title>Rand-/Eckkontrolle im Prüfungsmodus</title></circle>`));
+  if(turnParts.length) parts.push(`<g stroke="#762f8f" fill="none" stroke-linecap="round" stroke-linejoin="round">${turnParts.join('')}</g>`);
+  examCornerPts.forEach(p=>parts.push(`<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${(5*rsK).toFixed(1)}" fill="#e5a63b" stroke="#70492f" stroke-width="${(1.5*rsK).toFixed(1)}"><title>Rand-/Eckkontrolle im Prüfungsmodus</title></circle>`));
 
   /* Höhenwerte der Eckpunkte liefern nur eine mittlere Fallrichtung, keine echten
      Höhenlinien. Deshalb ein einzelner, klar beschrifteter Gefällepfeil statt erfundener
@@ -6690,7 +6712,7 @@ function renderRunSchema(){
     const fx1=areaCx-28*Math.sin(fallRad), fy1=areaCy+28*Math.cos(fallRad);
     const fx2=areaCx+28*Math.sin(fallRad), fy2=areaCy-28*Math.cos(fallRad);
     parts.push(`<line x1="${fx1.toFixed(1)}" y1="${fy1.toFixed(1)}" x2="${fx2.toFixed(1)}" y2="${fy2.toFixed(1)}" stroke="#d06b28" stroke-width="${(2.4*Math.max(1,Math.min(viewW,viewH)/360)).toFixed(1)}" stroke-dasharray="5,3" marker-end="url(#rsSlopeS)"/>`);
-    parts.push(`<text class="rs-t" x="${(fx2+8).toFixed(1)}" y="${(fy2+4).toFixed(1)}" font-size="10" font-weight="700" fill="#9a4e1b">Gefälle ${slopeInfo.aspectCompass}</text>`);
+    parts.push(`<text class="rs-t" x="${(fx2+8).toFixed(1)}" y="${(fy2+4).toFixed(1)}" font-size="${(10*rsK).toFixed(1)}" font-weight="700" fill="#9a4e1b">Gefälle ${slopeInfo.aspectCompass}</text>`);
   }
 
   /* Zielpunkt (taktisch günstigster Einstieg) bestimmen: entweder der exakte Anfang des
@@ -6699,8 +6721,8 @@ function renderRunSchema(){
   let targetPt=null;
   if(isRealArea && firstSweepPt){
     targetPt=firstSweepPt;
-    parts.push(`<circle cx="${firstSweepPt.x.toFixed(1)}" cy="${firstSweepPt.y.toFixed(1)}" r="5" fill="#762f8f" stroke="#fff" stroke-width="1.4"/>`);
-    parts.push(`<text class="rs-t" x="${(firstSweepPt.x+8).toFixed(1)}" y="${(firstSweepPt.y-8).toFixed(1)}" font-size="11" font-weight="800" fill="#762f8f">${startSvg?'Einstieg':'Start'}</text>`);
+    parts.push(`<circle cx="${firstSweepPt.x.toFixed(1)}" cy="${firstSweepPt.y.toFixed(1)}" r="${(5*rsK).toFixed(1)}" fill="#762f8f" stroke="#fff" stroke-width="${(1.4*rsK).toFixed(1)}"/>`);
+    parts.push(`<text class="rs-t" x="${(firstSweepPt.x+8*rsK).toFixed(1)}" y="${(firstSweepPt.y-8*rsK).toFixed(1)}" font-size="${(11*rsK).toFixed(1)}" font-weight="800" fill="#762f8f" paint-order="stroke" stroke="#fff" stroke-width="${(3*rsK).toFixed(1)}">${startSvg?'Einstieg':'Start'}</text>`);
   } else if(windDeg!==null){
     /* Anlaufrichtung: Pfeil von außen auf die windzugewandte Kante, schematisch entlang der Windrichtung */
     const fromRad=(startAtLee?windDeg+180:windDeg)*Math.PI/180;
@@ -6724,16 +6746,16 @@ function renderRunSchema(){
     parts.push(`<polyline points="${accessRoute.points.map(p=>`${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ')}" fill="none" stroke="#176fa6" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#rsArrowAccess)"/>`);
     parts.push(`<line x1="${last.x.toFixed(1)}" y1="${last.y.toFixed(1)}" x2="${targetPt.x.toFixed(1)}" y2="${targetPt.y.toFixed(1)}" stroke="#4c92bd" stroke-width="2.5" stroke-dasharray="4,4" marker-end="url(#rsArrowAccess)"/>`);
   } else if(startSvg && targetPt && !steepSafety){
-    parts.push(`<line x1="${startSvg.x.toFixed(1)}" y1="${startSvg.y.toFixed(1)}" x2="${targetPt.x.toFixed(1)}" y2="${targetPt.y.toFixed(1)}" stroke="#176fa6" stroke-width="3" stroke-dasharray="6,4" marker-end="url(#rsArrowAccess)"/>`);
+    parts.push(`<line x1="${startSvg.x.toFixed(1)}" y1="${startSvg.y.toFixed(1)}" x2="${targetPt.x.toFixed(1)}" y2="${targetPt.y.toFixed(1)}" stroke="#176fa6" stroke-width="${(2*rsLW).toFixed(1)}" stroke-dasharray="${(6*rsLW).toFixed(1)},${(4*rsLW).toFixed(1)}" marker-end="url(#rsArrowAccess)"/>`);
   }
   if(startSvg){
     if(startClamped){
       const distLabel=startRealDist>=1000?(startRealDist/1000).toFixed(1)+' km':Math.round(startRealDist)+' m';
-      parts.push(`<g transform="translate(${startSvg.x.toFixed(1)},${startSvg.y.toFixed(1)}) rotate(${startArrowAngle.toFixed(1)})"><path d="M0,-8 L6,6 L-6,6 Z" fill="#e30613" stroke="#fff" stroke-width="1"/></g>`);
-      parts.push(`<text class="rs-t" x="${(startSvg.x+7).toFixed(1)}" y="${(startSvg.y+3).toFixed(1)}" font-size="9" font-weight="700" fill="#e30613">EL ${distLabel}</text>`);
+      parts.push(`<g transform="translate(${startSvg.x.toFixed(1)},${startSvg.y.toFixed(1)}) rotate(${startArrowAngle.toFixed(1)}) scale(${rsK.toFixed(2)})"><path d="M0,-8 L6,6 L-6,6 Z" fill="#e30613" stroke="#fff" stroke-width="1"/></g>`);
+      parts.push(`<text class="rs-t" x="${(startSvg.x-7*rsK).toFixed(1)}" y="${(startSvg.y+14*rsK).toFixed(1)}" font-size="${(10*rsK).toFixed(1)}" font-weight="800" fill="#e30613" text-anchor="end" paint-order="stroke" stroke="#fff" stroke-width="${(3*rsK).toFixed(1)}">EL ${distLabel}</text>`);
     } else {
-      parts.push(`<circle cx="${startSvg.x.toFixed(1)}" cy="${startSvg.y.toFixed(1)}" r="6" fill="#e30613" stroke="#fff" stroke-width="1.5"/>`);
-      parts.push(`<text class="rs-t" x="${(startSvg.x+9).toFixed(1)}" y="${(startSvg.y+4).toFixed(1)}" font-size="11" font-weight="700" fill="#e30613">Start-/EL</text>`);
+      parts.push(`<circle cx="${startSvg.x.toFixed(1)}" cy="${startSvg.y.toFixed(1)}" r="${(6*rsK).toFixed(1)}" fill="#e30613" stroke="#fff" stroke-width="${(1.5*rsK).toFixed(1)}"/>`);
+      parts.push(`<text class="rs-t" x="${(startSvg.x+9*rsK).toFixed(1)}" y="${(startSvg.y+4*rsK).toFixed(1)}" font-size="${(11*rsK).toFixed(1)}" font-weight="800" fill="#e30613" paint-order="stroke" stroke="#fff" stroke-width="${(3*rsK).toFixed(1)}">Start-/EL</text>`);
     }
   }
 
@@ -6829,7 +6851,7 @@ function renderRunSchema(){
     if(rsDom) parts.push(`<text class="rs-t" x="${tx.toFixed(1)}" y="${(cy+20*sk).toFixed(1)}" font-size="${(10*sk).toFixed(1)}" font-weight="800" fill="${rsDom.col}">${rsDom.short}</text>`);
     parts.push(`</g>`);
   }
-  runtime.rsQuickKey={contour:rsContourInfo,wind:windDeg!==null,fieldThermal:!!(rsDom&&rsDom.key==='thermal'),thermal:rsThermalFrom!==null?rsThermal.direction:(slopeInfo?'unsicher':null),slope:!!slopeInfo,alt:!!alternativeType,access:!!startSvg,dom:rsDom};
+  runtime.rsQuickKey={contour:rsContourInfo,wind:windDeg!==null,fieldThermal:!!(rsDom&&rsDom.key==='thermal'),thermal:rsThermalFrom!==null?rsThermal.direction:(slopeInfo?'unsicher':null),slope:!!slopeInfo,alt:drawAlt,access:!!startSvg,dom:rsDom};
 
   parts.push(`</svg>`);
   wrap.innerHTML=parts.join('');
@@ -6873,7 +6895,7 @@ function renderRunSchema(){
   const missingText=recommendation.missing.length?` Vorläufig, weil noch fehlt: ${recommendation.missing.join(', ')}.`:' Die wesentlichen Planungsangaben sind vorhanden.';
   recommendationBox.style.borderLeftColor=alternativeType?'#f2c500':'#762f8f';
   recommendationBox.innerHTML=alternativeType
-    ? `<b>Gelbe Alternative · bestmöglicher regelbasierter Vorschlag:</b> ${escapeHtml(SCHEMA_NAMES[recommendation.type])}. ${escapeHtml(recommendation.reasons.join('; '))}.${escapeHtml(missingText)} Die violette Linie bleibt deine gewählte Variante.`
+    ? `<b>${drawAlt?'Gelbe Alternative · ':''}Regelbasierter Vorschlag der App:</b> ${escapeHtml(SCHEMA_NAMES[recommendation.type])}. ${escapeHtml(recommendation.reasons.join('; '))}.${escapeHtml(missingText)} Die violette Linie bleibt deine gewählte Variante.`
     : `<b>Regelbasierte Empfehlung:</b> ${escapeHtml(SCHEMA_NAMES[recommendation.type])}. ${escapeHtml(recommendation.reasons.join('; '))}.${escapeHtml(missingText)} Diese Variante ist violett dargestellt.`;
 
   const legend=[];
@@ -6891,7 +6913,7 @@ function renderRunSchema(){
       : ` · ${laneDisplayPlan.count} Führerbahnen, tatsächlich ca. ${Math.round(laneDisplayPlan.spacingM)} m Abstand`
     : '';
   legend.push(`<li><span class="swatch" style="background:#762f8f;height:5px"></span> Hundeführerweg · ${schemaLegend}${laneLegend}</li>`);
-  if(alternativeType) legend.push(`<li><span class="swatch" style="background:#f2c500;height:5px;border:1px solid #725d00"></span> regelbasiert günstigere Alternative · ${SCHEMA_NAMES[recommendation.type]}</li>`);
+  if(drawAlt) legend.push(`<li><span class="swatch" style="background:#f2c500;height:5px;border:1px solid #725d00"></span> regelbasiert günstigere Alternative · ${SCHEMA_NAMES[recommendation.type]}</li>`);
   if(schemaType==='strips'&&isRealArea&&!steepSafety) legend.push(`<li><span class="swatch" style="background:#b790c5;opacity:.85"></span> Wende zwischen den Suchstreifen</li>`);
   if(windDeg!==null && !isRealArea) legend.push(`<li><span class="swatch" style="background:#008a84;height:4px"></span> Wind/empfohlene Anlaufrichtung</li>`);
   if(isRealArea && targetPt) legend.push(`<li><span class="swatch" style="background:#762f8f;height:8px;border-radius:50%"></span> Einstieg in den vorgeschlagenen Hundeführerweg${windDeg!==null&&windBasedSweep?(startAtLee?' (windabgewandte Seite, Fortschritt gegen den Wind)':' (windzugewandte Seite, bewusst gewählt)'):''}</li>`);
@@ -6960,7 +6982,7 @@ function renderRunSchema(){
   else noteParts.push('Ohne bestätigte Gebietsfläche ist die dargestellte Form nicht maßstäblich.');
   if(recommendation.provisional||alternativeType){
     const parts=[];
-    if(alternativeType) parts.push(`Gelb zeigt ${SCHEMA_NAMES[recommendation.type]} als regelbasierte Alternative zur violetten Hundeführerwahl.`);
+    if(alternativeType) parts.push(drawAlt?`Gelb zeigt ${SCHEMA_NAMES[recommendation.type]} als regelbasierte Alternative zur violetten Hundeführerwahl.`:`Die App würde ${SCHEMA_NAMES[recommendation.type]} empfehlen; mit „App-Empfehlung gelb einblenden“ zusätzlich sichtbar.`);
     if(recommendation.provisional) parts.push(`Die Empfehlung bleibt vorläufig; noch offen: ${recommendation.missing.join(', ')}.`);
     noteParts.push(parts.join(' '));
   }
