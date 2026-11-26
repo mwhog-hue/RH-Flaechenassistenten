@@ -1,8 +1,14 @@
 /* RH-Flächensuchassistent – Service Worker: startet die App auch ohne Internet (z. B. im Funkloch).
    Die Daten liegen im lokalen Gerätespeicher, nicht in diesem Cache.
-   Bei jeder neuen Version CACHE_VERSION erhöhen (Präfix „flaechensuche-“ beibehalten). */
+
+   AKTUALISIERUNG: Diese Datei muss bei neuen App-Versionen NICHT mehr geändert werden.
+   Eigene Dateien (index.html usw.) werden bei bestehender Internetverbindung immer zuerst frisch
+   vom Server geladen („Netz zuerst“) und dabei automatisch im Offline-Speicher ersetzt.
+   Ohne Internet startet die zuletzt geladene Fassung.
+   Nur bei einem grundlegenden Umbau dieser Datei selbst CACHE_VERSION ändern
+   (Präfix „flaechensuche-“ beibehalten). */
 const CACHE_PREFIX = 'flaechensuche-';
-const CACHE_VERSION = CACHE_PREFIX + '3.3.0';
+const CACHE_VERSION = CACHE_PREFIX + 'auto-1';
 const DATEIEN = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-maskable-512.png', './apple-touch-icon.png'];
 /* Kartenbibliothek (Leaflet + Zeichenwerkzeug): wird mitgespeichert, damit die Karte offline zumindest startet
    und zuletzt angesehene Kacheln aus dem Browser-Cache anzeigen kann. Kacheln selbst benötigen weiterhin Internet. */
@@ -32,12 +38,13 @@ self.addEventListener('fetch', e=>{
   if(e.request.method!=='GET') return;
   const u = new URL(e.request.url);
   if(u.origin===location.origin){
-    // App-Dateien: Netz zuerst (Aktualisierungen kommen an), sonst Cache.
+    // App-Dateien: Netz zuerst (Aktualisierungen kommen automatisch an), sonst Cache.
+    // 'no-cache' fragt beim Server nach, ob es eine neuere Fassung gibt – auch am Browser-Zwischenspeicher vorbei.
     // Nur erfolgreiche Antworten speichern, damit eine Fehlerseite (z. B. 404 bei GitHub) nie die funktionierende Fassung ersetzt.
     e.respondWith(fetch(e.request,{cache:'no-cache'}).then(r=>{
       if(r.ok){ const k=r.clone(); e.waitUntil(caches.open(CACHE_VERSION).then(c=>c.put(e.request,k)).catch(()=>{})); }
       return r;
-    }).catch(()=>caches.match(e.request).then(r=>r||(e.request.mode==='navigate'?caches.match('./index.html'):undefined))));
+    }).catch(()=>caches.match(e.request,{ignoreSearch:true}).then(r=>r||(e.request.mode==='navigate'?caches.match('./index.html'):undefined))));
     return;
   }
   if(u.host==='cdnjs.cloudflare.com'){

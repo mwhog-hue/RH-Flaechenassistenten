@@ -595,6 +595,11 @@ h2{hyphens:auto;-webkit-hyphens:auto;overflow-wrap:break-word;word-break:normal}
 label.toggle-line{display:flex;align-items:flex-start;gap:10px;line-height:1.35}
 label.toggle-line input{flex:0 0 auto;margin-top:.2em}
 #findMapWrap .find-tip.el{border-color:#e30613;color:#e30613}
+.quick-el-box{margin:12px 0 4px;display:flex;flex-direction:column;gap:8px}
+.quick-el-box #quickElCapture{width:100%;min-height:56px;font-size:1.1rem}
+.quick-el-box.done #quickElCapture{background:#fff;color:#1e5147;border:2px solid #1e5147;min-height:44px;font-size:1rem}
+#areaMap .map-pt-tip{background:#fff;border:1px solid #176fa6;color:#176fa6;font-weight:800;font-size:11px;padding:1px 5px;box-shadow:none}
+#areaMap .map-pt-tip.el{border-color:#e30613;color:#e30613}
 #findMapWrap .find-tip.fund{border-color:#b5493e;color:#b5493e}
 #findMapWrap .leaflet-overlay-pane svg{max-width:none!important;margin:0!important;background:none!important;border:0!important;border-radius:0!important}
 </style>
@@ -654,6 +659,10 @@ label.toggle-line input{flex:0 0 auto;margin-top:.2em}
 <div><p class="eyebrow">01 · Auftrag übernehmen</p><h2>Informations&shy;gewinnung zur Einsatzlage</h2></div>
 <span class="status-pill warn" id="briefingStatus">18 offen</span>
 </div>
+<section class="quick-el-box" id="quickElBox">
+<button class="primary" id="quickElCapture" type="button">📍 EL hier speichern <span class="data-badge">GPS</span></button>
+<div class="point-readout" id="quickElStatus">Bei Ankunft an der Einsatz-/Prüfungsleitung antippen. Noch unterwegs? Koordinaten in Schritt 2 eintragen oder auf der Karte setzen.</div>
+</section>
 <details class="soft-details exam-briefing-note mode-pruefung" style="margin-top:14px">
 <summary>Prüfungs-Kurzabfrage · höchstens 5 Minuten</summary>
 <div class="details-body">Die Zahl der Versteckpersonen richtet sich nach den eingestellten <b>Prüfungsvorgaben</b>. Zuerst die mit ★ markierten Pflichtpunkte klären: Gefahren, Funkgerät/Funkgruppe und gegenseitige Rufnamen, Karte und Suchgebietsgrenzen, Information von Forst/Jagdaufsicht, Feuerwehr und Polizei sowie Tierarzt-Verfügbarkeit. Danach nur noch unmittelbar taktisch wichtige Angaben ergänzen.</div>
@@ -968,6 +977,7 @@ label.toggle-line input{flex:0 0 auto;margin-top:.2em}
 <div class="actions" id="mapToolbar" style="margin-bottom:10px;flex-wrap:wrap">
 <button class="secondary" id="centerMapGps" type="button">📍 Mein Standort</button>
 <button class="secondary" id="mapExpandBtn" type="button">⛶ Karte vergrößern</button>
+<button class="secondary" id="navigateToElBtn" type="button">🚗 Anfahrt zur EL</button>
 <button class="secondary" id="navigateToRefBtnDrive" type="button">🚗 Route zum Referenzpunkt</button>
 <button class="secondary" id="navigateToRefBtnWalk" type="button">🚶 Route zu Fuß</button>
 </div>
@@ -976,7 +986,7 @@ label.toggle-line input{flex:0 0 auto;margin-top:.2em}
 <label><input checked="" id="markerTargetGebiet" name="markerTarget" type="radio" value="gebiet"/> Gebiets-Referenzpunkt</label>
 <label><input id="markerTargetStart" name="markerTarget" type="radio" value="start"/> Start-/EL-Standort</label>
 </fieldset>
-<p class="north-up-reminder">🔵 Gebiets-Referenzpunkt · 🔴 Start-/EL-Standort. „Route zum Referenzpunkt“ öffnet Google Maps mit dem Referenzpunkt als Ziel (Auto oder zu Fuß wählbar) – Start ist der gespeicherte Start-/EL-Standort, sonst der aktuelle Gerätestandort. Die eigentliche Navigation übernimmt bewusst diese externe App.</p>
+<p class="north-up-reminder">🔵 Gebiets-Referenzpunkt („Ref“) · 🔴 Start-/EL-Standort („EL“). „Anfahrt zur EL“ führt vom aktuellen Standort zur Einsatz-/Prüfungsleitung. „Route zum Referenzpunkt“ öffnet Google Maps mit dem Referenzpunkt als Ziel (Auto oder zu Fuß wählbar) – Start ist der gespeicherte Start-/EL-Standort, sonst der aktuelle Gerätestandort. Die eigentliche Navigation übernimmt bewusst diese externe App.</p>
 <div class="direction-frame">
 <div id="areaMap" style="height:340px;border-radius:16px;overflow:hidden;border:1px solid var(--line)"></div>
 <span class="edge-direction n">N</span><span class="edge-direction e">O</span><span class="edge-direction s">S</span><span class="edge-direction w">W</span>
@@ -990,7 +1000,7 @@ label.toggle-line input{flex:0 0 auto;margin-top:.2em}
 <button class="secondary" disabled="" hidden="" id="finishPolygonBtn" type="button">✓ Fläche schließen &amp; übernehmen</button>
 <button class="ghost" id="clearPolygonBtn" type="button">Zeichnung löschen</button>
 </div>
-<button class="primary" disabled="" id="usePolygonBtn" type="button">Verschobene Ecken &amp; Höhendaten aktualisieren</button>
+<button class="primary" disabled="" id="usePolygonBtn" type="button">✓ Ecken festlegen &amp; Höhendaten laden</button>
 </div>
 <div class="actions" style="margin-top:8px;flex-wrap:wrap">
 <button class="secondary" id="fetchOsmWaysBtn" type="button">⇄ Wegenetz aus OpenStreetMap laden</button>
@@ -999,7 +1009,7 @@ label.toggle-line input{flex:0 0 auto;margin-top:.2em}
 <p class="inline-message" id="polygonPointCount" role="status" style="margin-top:4px"></p>
 <div class="point-readout hidden" id="polygonStatus"></div>
 </div>
-<details class="soft-details" style="margin-top:12px"><summary>Bedienhinweise zum Einzeichnen</summary><div class="details-body">Ecke für Ecke auf die Karte tippen (mindestens 3 Punkte). Danach „Fläche schließen &amp; übernehmen“ antippen; erst dann gilt die Form als Suchgebiet und erscheint im Laufschema. Eckpunkte können anschließend verschoben und erneut übernommen werden. Das Wegenetz kann online aus OpenStreetMap oder zusammen mit einer GPX/KML/GeoJSON-Datei geladen werden. Wege vor Ort immer auf Begehbarkeit und Freigabe prüfen.</div></details>
+<details class="soft-details" style="margin-top:12px"><summary>Bedienhinweise zum Einzeichnen</summary><div class="details-body">Ecke für Ecke auf die Karte tippen (mindestens 3 Punkte). Danach „Fläche schließen &amp; übernehmen“ antippen; erst dann gilt die Form als Suchgebiet und erscheint im Laufschema. Danach sind die Ecken noch verschiebbar; „✓ Ecken festlegen &amp; Höhendaten laden“ sperrt sie (mit „✏️ Ecken wieder bearbeiten“ wieder freigeben). Bei festgelegten Ecken setzt ein Tipp auf die Karte immer den oben gewählten Punkt – Gebiets-Referenzpunkt (blau, „Ref“) oder Start-/EL-Standort (rot, „EL“). Das Wegenetz kann online aus OpenStreetMap oder zusammen mit einer GPX/KML/GeoJSON-Datei geladen werden. Wege vor Ort immer auf Begehbarkeit und Freigabe prüfen.</div></details>
 <details class="soft-details" id="paperMapDetails" style="margin-top:16px">
 <summary>Suchgebiet aus Papierkarte oder Maßangaben übernehmen</summary>
 <div class="details-body">
@@ -3123,6 +3133,13 @@ function renderStartPointStatus(){
   } else {
     el.textContent = 'Noch kein Start-/EL-Standort gespeichert.';
   }
+  /* Schnell-Knopf in Schritt 1 spiegelt den Stand: nach dem Speichern klein, als „neu speichern“. */
+  const qBox=$('#quickElBox'), qStat=$('#quickElStatus'), qBtn=$('#quickElCapture');
+  if(qBox && qStat && qBtn && !qBtn.disabled){
+    qBox.classList.toggle('done', !!runtime.startPoint);
+    qBtn.innerHTML = runtime.startPoint ? '📍 EL neu speichern <span class="data-badge">GPS</span>' : '📍 EL hier speichern <span class="data-badge">GPS</span>';
+    qStat.textContent = runtime.startPoint ? '✓ '+el.textContent : 'Bei Ankunft an der Einsatz-/Prüfungsleitung antippen. Noch unterwegs? Koordinaten in Schritt 2 eintragen oder auf der Karte setzen.';
+  }
   refreshAreaMapTracks();
   refreshFindMapPreview();
 }
@@ -3135,13 +3152,19 @@ function requestGeo(onOk, onErr){
     {enableHighAccuracy:true, timeout:15000, maximumAge:30000}
   );
 }
-$('#captureStart').addEventListener('click', ()=>{
+function captureStartByGps(btn){
+  const old=btn?btn.innerHTML:null;
+  if(btn){ btn.disabled=true; btn.textContent='Standort wird ermittelt …'; }
+  const done=()=>{ if(btn){ btn.disabled=false; btn.innerHTML=old; } };
   requestGeo(coords=>{
     runtime.startPoint={lat:coords.lat, lon:coords.lon, time:nowHM()};
     setVal('startLatitude', coords.lat.toFixed(6)); setVal('startLongitude', coords.lon.toFixed(6));
     renderStartPointStatus(); scheduleDraftSave(); showToast('Start-/EL-Standort gespeichert.');
-  }, msg=>{ $('#startPointStatus').textContent=msg; });
-});
+    done(); renderStartPointStatus();
+  }, msg=>{ $('#startPointStatus').textContent=msg; const q=$('#quickElStatus'); if(q) q.textContent=msg; done(); });
+}
+$('#captureStart').addEventListener('click', e=>captureStartByGps(e.currentTarget));
+$('#quickElCapture').addEventListener('click', e=>captureStartByGps(e.currentTarget));
 $('#applyStart').addEventListener('click', ()=>{
   const lat=num('startLatitude'), lon=num('startLongitude');
   if(lat===null||lon===null){ showToast('Bitte beide Koordinaten eintragen.'); return; }
@@ -3627,7 +3650,7 @@ function loadGoogleMaps(apiKey){
 const mapState = { provider:'osm', leafletMap:null, leafletDrawnItems:null, leafletGebietMarker:null, leafletStartMarker:null, leafletCurrentPolygon:null,
   leafletDrawing:false, leafletDrawPoints:[], leafletDrawLayer:null, leafletDrawMarkers:[], leafletTrackLayer:null,
   googleMap:null, googlePolygon:null, googleGebietMarker:null, googleStartMarker:null,
-  googleDrawing:false, googleDrawPoints:[], googleDrawLayer:null, googleDrawMarkers:[], googleTrackLayers:[], initialized:false };
+  googleDrawing:false, googleDrawPoints:[], googleDrawLayer:null, googleDrawMarkers:[], googleTrackLayers:[], initialized:false, vertexEdit:false };
 
 /* Eigener Weg (live aufgezeichnet oder als Datei importiert) und Hundetracker-Track (nur als
    Datei importiert) – gemeinsam von der interaktiven Karte in Schritt 2 und der schreibgeschützten
@@ -3679,11 +3702,43 @@ function applyMapClickToField(lat, lon){
     runtime.startPoint={lat, lon, time:nowHM()};
     setVal('startLatitude', lat.toFixed(6)); setVal('startLongitude', lon.toFixed(6));
     renderStartPointStatus();
+    setMapMessage(`🔴 Start-/EL-Standort gesetzt: ${lat.toFixed(5)}, ${lon.toFixed(5)}. Erneut tippen verschiebt ihn.`);
+    showToast('Start-/EL-Standort gesetzt.');
   } else {
     setVal('latitude', lat.toFixed(6)); setVal('longitude', lon.toFixed(6));
     updateAreaStatus();
+    setMapMessage(`🔵 Gebiets-Referenzpunkt gesetzt: ${lat.toFixed(5)}, ${lon.toFixed(5)}.`);
   }
   scheduleDraftSave();
+}
+
+/* Ecken eines fertigen Suchgebiets sind nur im ausdrücklich eingeschalteten Modus
+   freigegebenen Zustand anfassbar (direkt nach dem Zeichnen bzw. über „✏️ Ecken wieder
+   bearbeiten“); „✓ Ecken festlegen & Höhendaten laden“ sperrt sie. Sonst liegen keine Anfasser auf der Karte und jeder Tipp
+   setzt eindeutig den oben gewählten Punkt (Referenzpunkt oder Start-/EL-Standort). */
+function syncPolygonEditMode(){
+  const on=!!mapState.vertexEdit;
+  const lp=mapState.leafletCurrentPolygon;
+  if(lp && lp.editing){ try{ if(on) lp.editing.enable(); else lp.editing.disable(); }catch(e){} }
+  if(mapState.googlePolygon && mapState.googlePolygon.setOptions) mapState.googlePolygon.setOptions({editable:on, clickable:on});
+  updateVertexEditBtn();
+}
+function updateVertexEditBtn(){
+  const btn=$('#usePolygonBtn'); if(!btn) return;
+  const hasPoly=!!(mapState.leafletCurrentPolygon||mapState.googlePolygon);
+  btn.textContent = (!hasPoly || mapState.vertexEdit) ? '✓ Ecken festlegen & Höhendaten laden' : '✏️ Ecken wieder bearbeiten';
+  btn.className = (!hasPoly || mapState.vertexEdit) ? 'primary' : 'secondary';
+}
+function setVertexEdit(on){
+  if(!on && mapState.vertexEdit){
+    const live=getLivePolygonPoints();
+    if(live && live.length>=3) commitSearchAreaPolygon(live, runtime.areaSource||'auf Karte gezeichnet');
+  }
+  mapState.vertexEdit=!!on;
+  syncPolygonEditMode();
+  setMapMessage(on
+    ? 'Ecken sind frei: Eckpunkt mit dem Finger ziehen (Ziehen an einem blassen Kästchen fügt eine Ecke ein). Danach „✓ Ecken festlegen & Höhendaten laden“ antippen – erst dann lassen sich EL und Referenzpunkt sicher auf der Karte setzen.'
+    : 'Ecken festgelegt. Ein Tipp auf die Karte setzt jetzt den oben gewählten Punkt.');
 }
 
 /* ---- Leaflet/OSM-Backend ---- */
@@ -3692,6 +3747,14 @@ async function initLeafletMap(){
   const center=mapDefaultCenter();
   const container=$('#areaMap');
   if(mapState.leafletMap){ mapState.leafletMap.invalidateSize(); return; }
+  /* Leaflet.draw löscht standardmäßig einen Eckpunkt, sobald er angetippt wird. Auf dem
+     Handy liegen die Eck-Anfasser oft genau dort, wo Weg/EL-Standort gesetzt werden soll –
+     ein Tipp entfernte dann unbemerkt eine Ecke des Suchgebiets. Antippen tut daher nichts
+     mehr; Ecken werden nur noch gezogen. */
+  if(L.Edit && L.Edit.PolyVerticesEdit && !L.Edit.PolyVerticesEdit.prototype.__rhsNoTapDelete){
+    L.Edit.PolyVerticesEdit.prototype._onMarkerClick=function(){};
+    L.Edit.PolyVerticesEdit.prototype.__rhsNoTapDelete=true;
+  }
   const map=L.map(container).setView([center.lat, center.lon], 14);
   L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
     maxZoom:19, attribution:'&copy; OpenStreetMap-Mitwirkende'
@@ -3713,10 +3776,10 @@ async function initLeafletMap(){
   /* Ein bereits vorhandenes Suchgebiet (z. B. aus einer importierten/geladenen Lage) gleich mit
      einzeichnen, statt es beim ersten Kartenaufruf leer aussehen zu lassen. */
   if(runtime.drawnPolygon && runtime.drawnPolygon.length>=3){
-    const layer=L.polygon(runtime.drawnPolygon.map(p=>[p.lat,p.lon]), {color:'#e30613', weight:2});
+    const layer=L.polygon(runtime.drawnPolygon.map(p=>[p.lat,p.lon]), {color:'#e30613', weight:2, interactive:false});
     drawnItems.addLayer(layer);
     mapState.leafletCurrentPolygon=layer;
-    if(layer.editing) layer.editing.enable();
+    mapState.vertexEdit=false; syncPolygonEditMode();
     $('#usePolygonBtn').disabled=false;
     map.fitBounds(layer.getBounds());
   }
@@ -3732,7 +3795,8 @@ function placeLeafletMarker(target, lat, lon){
   const key = isStart ? 'leafletStartMarker' : 'leafletGebietMarker';
   const existing = mapState[key];
   if(existing){ existing.setLatLng([lat,lon]); existing.bindPopup(label); return; }
-  const marker=L.circleMarker([lat,lon], {radius:9, color, fillColor:color, fillOpacity:0.85}).addTo(mapState.leafletMap).bindPopup(label);
+  const marker=L.circleMarker([lat,lon], {radius:9, color:'#fff', weight:2, fillColor:color, fillOpacity:0.95}).addTo(mapState.leafletMap).bindPopup(label)
+    .bindTooltip(isStart?'EL':'Ref',{permanent:true,direction:'top',offset:[0,-8],className:'map-pt-tip '+(isStart?'el':'ref')});
   mapState[key]=marker;
 }
 /* Freihändiges Einzeichnen per Fingertipp/Klick: jeder Kartenklick fügt einen Eckpunkt hinzu –
@@ -3782,14 +3846,14 @@ function finishLeafletPolygonDraw(){
   cleanupLeafletDrawLayer();
   mapState.leafletDrawing=false;
   mapState.leafletDrawnItems.clearLayers();
-  const layer=L.polygon(pts.map(p=>[p.lat,p.lon]), {color:'#e30613', weight:2});
+  const layer=L.polygon(pts.map(p=>[p.lat,p.lon]), {color:'#e30613', weight:2, interactive:false});
   mapState.leafletDrawnItems.addLayer(layer);
   mapState.leafletCurrentPolygon=layer;
-  if(layer.editing) layer.editing.enable(); // Eckpunkte per Finger/Maus direkt verschiebbar
+  mapState.vertexEdit=true; syncPolygonEditMode(); // Ecken frei, bis „✓ Ecken festlegen“ sie sperrt
   commitSearchAreaPolygon(pts,'auf Karte gezeichnet');
   updatePolygonDrawUI();
   $('#usePolygonBtn').disabled=false;
-  setMapMessage(`Suchgebiet mit ${pts.length} Eckpunkten übernommen – es ist jetzt in Schritt 4 aktiv. Eckpunkte lassen sich direkt verschieben; der Aktualisieren-Knopf lädt danach optional Höhendaten.`);
+  setMapMessage(`Suchgebiet mit ${pts.length} Eckpunkten übernommen – es ist jetzt in Schritt 4 aktiv. Ecken jetzt ggf. verschieben, dann „✓ Ecken festlegen & Höhendaten laden“ antippen.`);
 }
 function cancelLeafletPolygonDraw(){
   cleanupLeafletDrawLayer();
@@ -3799,7 +3863,7 @@ function cancelLeafletPolygonDraw(){
 }
 function clearLeafletPolygon(){
   if(mapState.leafletDrawnItems) mapState.leafletDrawnItems.clearLayers();
-  mapState.leafletCurrentPolygon=null;
+  mapState.leafletCurrentPolygon=null; mapState.vertexEdit=false; updateVertexEditBtn();
   runtime.drawnPolygon=null;
   runtime.areaSource=null;
   $('#usePolygonBtn').disabled=true;
@@ -3839,8 +3903,8 @@ async function initGoogleMap(apiKey){
   if(gLat!==null && gLon!==null){ placeGoogleMarker('gebiet', gLat, gLon); }
   if(runtime.drawnPolygon && runtime.drawnPolygon.length>=3){
     const path=runtime.drawnPolygon.map(p=>({lat:p.lat, lng:p.lon}));
-    mapState.googlePolygon=new google.maps.Polygon({paths:path, strokeColor:'#e30613', fillColor:'#e30613', fillOpacity:0.15, editable:true});
-    mapState.googlePolygon.setMap(map);
+    mapState.googlePolygon=new google.maps.Polygon({paths:path, strokeColor:'#e30613', fillColor:'#e30613', fillOpacity:0.15, editable:!!mapState.vertexEdit, clickable:!!mapState.vertexEdit});
+    mapState.googlePolygon.setMap(map); updateVertexEditBtn();
     $('#usePolygonBtn').disabled=false;
     const bounds=new google.maps.LatLngBounds(); path.forEach(p=>bounds.extend(p)); map.fitBounds(bounds);
   }
@@ -3855,8 +3919,8 @@ function placeGoogleMarker(target, lat, lon){
   const key = isStart ? 'googleStartMarker' : 'googleGebietMarker';
   const existing = mapState[key];
   if(existing){ existing.setPosition({lat,lng:lon}); return; }
-  const marker=new google.maps.Marker({position:{lat,lng:lon}, map:mapState.googleMap, title:label,
-    icon:{path:google.maps.SymbolPath.CIRCLE, scale:8, fillColor:color, fillOpacity:0.9, strokeWeight:1, strokeColor:'#fff'}});
+  const marker=new google.maps.Marker({position:{lat,lng:lon}, map:mapState.googleMap, title:label, label:{text:isStart?'EL':'Ref', color:'#fff', fontSize:'9px', fontWeight:'700'},
+    icon:{path:google.maps.SymbolPath.CIRCLE, scale:11, fillColor:color, fillOpacity:0.9, strokeWeight:1, strokeColor:'#fff'}});
   mapState[key]=marker;
 }
 /* Freihändiges Einzeichnen wie beim OSM-Backend: eigener klick-basierter Modus statt der
@@ -3905,12 +3969,12 @@ function finishGooglePolygonDraw(){
   mapState.googleDrawing=false;
   if(mapState.googlePolygon) mapState.googlePolygon.setMap(null);
   const path=pts.map(p=>({lat:p.lat, lng:p.lon}));
-  mapState.googlePolygon=new google.maps.Polygon({paths:path, strokeColor:'#e30613', fillColor:'#e30613', fillOpacity:0.15, editable:true});
-  mapState.googlePolygon.setMap(mapState.googleMap);
+  mapState.googlePolygon=new google.maps.Polygon({paths:path, strokeColor:'#e30613', fillColor:'#e30613', fillOpacity:0.15, editable:!!mapState.vertexEdit, clickable:!!mapState.vertexEdit});
+  mapState.googlePolygon.setMap(mapState.googleMap); mapState.vertexEdit=true; syncPolygonEditMode();
   commitSearchAreaPolygon(pts,'auf Karte gezeichnet');
   updatePolygonDrawUI();
   $('#usePolygonBtn').disabled=false;
-  setMapMessage(`Suchgebiet mit ${pts.length} Eckpunkten übernommen – es ist jetzt in Schritt 4 aktiv. Eckpunkte lassen sich direkt verschieben; der Aktualisieren-Knopf lädt danach optional Höhendaten.`);
+  setMapMessage(`Suchgebiet mit ${pts.length} Eckpunkten übernommen – es ist jetzt in Schritt 4 aktiv. Ecken jetzt ggf. verschieben, dann „✓ Ecken festlegen & Höhendaten laden“ antippen.`);
 }
 function cancelGooglePolygonDraw(){
   cleanupGoogleDrawLayer();
@@ -3920,6 +3984,7 @@ function cancelGooglePolygonDraw(){
 }
 function clearGooglePolygon(){
   if(mapState.googlePolygon){ mapState.googlePolygon.setMap(null); mapState.googlePolygon=null; }
+  mapState.vertexEdit=false; updateVertexEditBtn();
   runtime.drawnPolygon=null;
   runtime.areaSource=null;
   $('#usePolygonBtn').disabled=true;
@@ -3955,12 +4020,21 @@ $('#mapProviderGoogle').addEventListener('change', ()=>{ $('#googleKeyField').hi
 try{ const savedKey=localStorage.getItem(GOOGLE_KEY_STORAGE); if(savedKey) $('#googleApiKey').value=savedKey; }catch(e){}
 $('#googleApiKey').addEventListener('change', ()=>{ try{ localStorage.setItem(GOOGLE_KEY_STORAGE, val('googleApiKey').trim()); }catch(e){} });
 
+/* Fehlt noch die EL, ist sie beim Öffnen der Karte das Tipp-Ziel – sie wird zuerst gebraucht. */
+function preselectMarkerTarget(){
+  const t = runtime.startPoint ? $('#markerTargetGebiet') : $('#markerTargetStart');
+  if(t) t.checked=true;
+}
+function hintMissingEl(){ if(!runtime.startPoint && $('#markerTargetStart').checked) setMapMessage('Noch keine EL gespeichert – ein Tipp auf die Karte setzt jetzt den Start-/EL-Standort (rot, „EL“).'); }
 async function ensureAreaMapVisible(){
   const wrap=$('#areaMapWrap');
   if(wrap.classList.contains('hidden')){
     wrap.classList.remove('hidden');
     $('#areaMapToggle').textContent='Karte ausblenden';
+    const ctBusy=(typeof ct!=='undefined' && ct.assigning>=0);
+    if(!ctBusy) preselectMarkerTarget();
     await initActiveMap();
+    if(!ctBusy) hintMissingEl();
   }
 }
 $('#areaMapToggle').addEventListener('click', async ()=>{
@@ -3968,7 +4042,7 @@ $('#areaMapToggle').addEventListener('click', async ()=>{
   const willShow = wrap.classList.contains('hidden');
   wrap.classList.toggle('hidden');
   $('#areaMapToggle').textContent = willShow ? 'Karte ausblenden' : 'Karte anzeigen';
-  if(willShow) await initActiveMap();
+  if(willShow){ preselectMarkerTarget(); await initActiveMap(); hintMissingEl(); }
   else exitMapFullscreen(); // Karte wird ausgeblendet -> auch ein offenes Kartenvollbild sauber schließen
 });
 
@@ -4005,6 +4079,15 @@ function navigateToReferencePoint(mode){
   if(runtime.startPoint) params.set('origin', `${runtime.startPoint.lat},${runtime.startPoint.lon}`);
   window.open('https://www.google.com/maps/dir/?'+params.toString(), '_blank');
 }
+/* „🚗 Anfahrt zur EL“: für die Anfahrt, wenn die EL-Koordinaten schon vorliegen, man aber
+   noch unterwegs ist. Ziel ist der Start-/EL-Standort, Start der aktuelle Gerätestandort
+   (von der externen Maps-App selbst ermittelt). */
+function navigateToElPoint(){
+  if(!runtime.startPoint){ setMapMessage('Bitte zuerst den Start-/EL-Standort setzen (oben Koordinaten/MGRS eintragen oder hier „Start-/EL-Standort“ wählen und Karte antippen).'); return; }
+  const params=new URLSearchParams({api:'1', destination:`${runtime.startPoint.lat},${runtime.startPoint.lon}`, travelmode:'driving'});
+  window.open('https://www.google.com/maps/dir/?'+params.toString(), '_blank');
+}
+$('#navigateToElBtn').addEventListener('click', navigateToElPoint);
 $('#navigateToRefBtnDrive').addEventListener('click', ()=>navigateToReferencePoint('driving'));
 $('#navigateToRefBtnWalk').addEventListener('click', ()=>navigateToReferencePoint('walking'));
 
@@ -4053,19 +4136,19 @@ async function applyPolygonPoints(points){
   if(mapState.provider==='google' && mapState.googleMap){
     if(mapState.googlePolygon) mapState.googlePolygon.setMap(null);
     const path=points.map(p=>({lat:p.lat, lng:p.lon}));
-    mapState.googlePolygon=new google.maps.Polygon({paths:path, strokeColor:'#e30613', fillColor:'#e30613', fillOpacity:0.15, editable:true});
-    mapState.googlePolygon.setMap(mapState.googleMap);
+    mapState.googlePolygon=new google.maps.Polygon({paths:path, strokeColor:'#e30613', fillColor:'#e30613', fillOpacity:0.15, editable:!!mapState.vertexEdit, clickable:!!mapState.vertexEdit});
+    mapState.googlePolygon.setMap(mapState.googleMap); mapState.vertexEdit=true; syncPolygonEditMode();
     const bounds=new google.maps.LatLngBounds(); path.forEach(p=>bounds.extend(p)); mapState.googleMap.fitBounds(bounds);
   } else if(mapState.leafletMap){
     mapState.leafletDrawnItems.clearLayers();
-    const layer=L.polygon(points.map(p=>[p.lat,p.lon]), {color:'#e30613', weight:2});
+    const layer=L.polygon(points.map(p=>[p.lat,p.lon]), {color:'#e30613', weight:2, interactive:false});
     mapState.leafletDrawnItems.addLayer(layer);
     mapState.leafletCurrentPolygon=layer;
-    if(layer.editing) layer.editing.enable(); // Eckpunkte per Finger/Maus direkt verschiebbar
+    mapState.vertexEdit=true; syncPolygonEditMode(); // Ecken frei, bis „✓ Ecken festlegen“ sie sperrt
     mapState.leafletMap.fitBounds(layer.getBounds());
   }
   $('#usePolygonBtn').disabled=false;
-  setMapMessage(`Suchgebiet mit ${points.length} Eckpunkten übernommen – Eckpunkte lassen sich vor dem endgültigen Übernehmen noch direkt auf der Karte mit dem Finger verschieben. „Suchgebiet übernehmen“ lädt danach die Höhendaten nach.`);
+  setMapMessage(`Suchgebiet mit ${points.length} Eckpunkten übernommen – Ecken jetzt ggf. verschieben, dann „✓ Ecken festlegen & Höhendaten laden“ antippen.`);
 }
 
 function updatePolygonDrawUI(){
@@ -4079,9 +4162,11 @@ function updatePolygonDrawUI(){
   finishBtn.className = n>=3 ? 'primary' : 'secondary';
   drawBtn.disabled = drawing;
   clearBtn.textContent = drawing ? 'Zeichnen abbrechen' : 'Zeichnung löschen';
+  updateVertexEditBtn();
   countEl.textContent = drawing ? (n ? `${n} Punkt${n===1?'':'e'} gesetzt${n<3?' (mind. 3 nötig)':' – jetzt „Fläche schließen & übernehmen“ antippen'}` : 'Noch keine Punkte gesetzt – auf die Karte tippen.') : '';
 }
 $('#drawPolygonBtn').addEventListener('click', ()=>{
+  if(mapState.vertexEdit) setVertexEdit(false);
   if(mapState.provider==='google') startGooglePolygonDraw(); else startLeafletPolygonDraw();
 });
 $('#undoPolygonPointBtn').addEventListener('click', ()=>{
@@ -4152,16 +4237,16 @@ function applyImportedPolygonToMap(pts){
   if(mapState.provider==='google' && mapState.googleMap){
     if(mapState.googlePolygon) mapState.googlePolygon.setMap(null);
     const path=runtime.drawnPolygon.map(p=>({lat:p.lat, lng:p.lon}));
-    mapState.googlePolygon=new google.maps.Polygon({paths:path, strokeColor:'#e30613', fillColor:'#e30613', fillOpacity:0.15, editable:true});
-    mapState.googlePolygon.setMap(mapState.googleMap);
+    mapState.googlePolygon=new google.maps.Polygon({paths:path, strokeColor:'#e30613', fillColor:'#e30613', fillOpacity:0.15, editable:!!mapState.vertexEdit, clickable:!!mapState.vertexEdit});
+    mapState.googlePolygon.setMap(mapState.googleMap); mapState.vertexEdit=true; syncPolygonEditMode();
     $('#usePolygonBtn').disabled=false;
     const bounds=new google.maps.LatLngBounds(); path.forEach(p=>bounds.extend(p)); mapState.googleMap.fitBounds(bounds);
   } else if(mapState.leafletMap){
     mapState.leafletDrawnItems.clearLayers();
-    const layer=L.polygon(runtime.drawnPolygon.map(p=>[p.lat,p.lon]), {color:'#e30613', weight:2});
+    const layer=L.polygon(runtime.drawnPolygon.map(p=>[p.lat,p.lon]), {color:'#e30613', weight:2, interactive:false});
     mapState.leafletDrawnItems.addLayer(layer);
     mapState.leafletCurrentPolygon=layer;
-    if(layer.editing) layer.editing.enable();
+    mapState.vertexEdit=true; syncPolygonEditMode();
     $('#usePolygonBtn').disabled=false;
     mapState.leafletMap.fitBounds(layer.getBounds());
   }
@@ -4193,8 +4278,11 @@ $('#useImportedAsAreaBtn').addEventListener('click', async ()=>{
   }
 });
 $('#usePolygonBtn').addEventListener('click', async ()=>{
+  const hasPoly=!!(mapState.leafletCurrentPolygon||mapState.googlePolygon);
+  if(hasPoly && !mapState.vertexEdit){ setVertexEdit(true); return; } // gesperrt → wieder freigeben
   const livePts=getLivePolygonPoints();
   if(livePts && livePts.length>=3) commitSearchAreaPolygon(livePts,runtime.areaSource||'auf Karte gezeichnet'); // berücksichtigt per Finger verschobene Eckpunkte
+  if(mapState.vertexEdit){ mapState.vertexEdit=false; syncPolygonEditMode(); setMapMessage('Ecken festgelegt. Ein Tipp auf die Karte setzt jetzt den oben gewählten Punkt.'); }
   if(!runtime.drawnPolygon || runtime.drawnPolygon.length<3){ setMapMessage('Bitte zuerst ein Suchgebiet mit mindestens 3 Eckpunkten einzeichnen.'); return; }
   const btn=$('#usePolygonBtn'); btn.disabled=true; const oldLabel=btn.textContent; btn.textContent='Lade Höhendaten …';
   try{
@@ -4209,13 +4297,12 @@ $('#usePolygonBtn').addEventListener('click', async ()=>{
     } else {
       statusEl.textContent=`Höhendaten geladen: ${stats.minEle.toFixed(0)}–${stats.maxEle.toFixed(0)} m (${stats.positionClass}). Hangrichtung nicht ausgewiesen: ${stats.reason}`;
     }
-    setMapMessage('');
     updateAreaStatus(); scheduleDraftSave();
-    showToast('Suchgebiet mit Höhendaten übernommen.');
+    showToast('Ecken festgelegt, Höhendaten geladen.');
   }catch(err){
-    setMapMessage('Höhendaten konnten nicht geladen werden (kein Internet oder Dienst nicht erreichbar): '+(err&&err.message?err.message:'unbekannter Fehler')+'. Suchgebiet ist gezeichnet, aber ohne automatische Hangrichtung – auf Wunsch später erneut versuchen.');
+    setMapMessage('Ecken festgelegt, aber Höhendaten konnten nicht geladen werden (kein Internet oder Dienst nicht erreichbar): '+(err&&err.message?err.message:'unbekannter Fehler')+'. Für einen neuen Versuch „Ecken wieder bearbeiten“ und erneut festlegen.');
   }finally{
-    btn.disabled=false; btn.textContent=oldLabel;
+    btn.disabled=false; updateVertexEditBtn();
   }
 });
 
@@ -4345,7 +4432,7 @@ $('#paperMapBuildBtn').addEventListener('click', async ()=>{
   if(!paperMapState.startPoint){ showToast('Bitte zuerst eine Start-Ecke setzen.'); return; }
   const points=buildPolygonFromEdges(paperMapState.startPoint, paperMapState.edges);
   await applyPolygonPoints(points);
-  showToast('Gebiet aus Maßangaben berechnet und eingezeichnet – Eckpunkte lassen sich auf der Karte noch mit dem Finger feinjustieren.');
+  showToast('Gebiet aus Maßangaben berechnet und eingezeichnet – Ecken jetzt ggf. verschieben, dann „✓ Ecken festlegen & Höhendaten laden“ antippen.');
 });
 function buildPolygonFromEdges(start, edges){
   const points=[{lat:start.lat, lon:start.lon}];
@@ -4382,7 +4469,7 @@ function renderPaperMapCorners(corners){
   wrap.classList.remove('hidden');
   $('#paperMapUseCornersBtn').addEventListener('click', async ()=>{
     await applyPolygonPoints(corners);
-    showToast('Gebiet aus abgelesenen Koordinaten eingezeichnet – Eckpunkte lassen sich noch mit dem Finger feinjustieren.');
+    showToast('Gebiet aus abgelesenen Koordinaten eingezeichnet – Ecken jetzt ggf. verschieben, dann „✓ Ecken festlegen & Höhendaten laden“ antippen.');
   });
 }
 $('#paperMapAssessBtn').addEventListener('click', async ()=>{
